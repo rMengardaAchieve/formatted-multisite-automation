@@ -1,0 +1,6 @@
+<NLS>
+    <LOAN LoanNumber="App-8694925" UpdateFlag="1">
+        <LOANSTATUSES Operation="ADD" LoanStatusCode="COMPLETED" EffectiveDate="{today()+ 5}">
+        </LOANSTATUSES>
+    </LOAN>
+</NLS>

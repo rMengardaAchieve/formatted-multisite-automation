@@ -1,0 +1,670 @@
+image:
+  name: gcr.io/ffn-cicd-npe-02/pipeline-nodejs-18:1.3
+  username: "$PIPELINE_USERNAME"
+  password: "$PIPELINE_PASSWORD"
+
+definitions:
+  caches:
+      node: ~/.node
+      npmrc: ~/.cache/npm
+
+pipelines:
+
+  custom:  
+    StgPublicDesktopRegression:
+      - step:
+          name: ACHIEVE_DESKTOP_STG_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=dotcom --closeOldTestRuns=false --downloadReport=true --env=stg --testRunId=96462 --chunkSize=15
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+            - ada_report.xlsx
+          after-script:
+            - node ./node_modules/@ffn/automation-core/scripts/email_generator.js
+            - ALERT_TYPE="passed"
+            - if [[ $BITBUCKET_EXIT_CODE -ne 0 ]]; then ALERT_TYPE="failed" ; else exit 0; fi
+            - pipe: atlassian/email-notify:0.4.3
+              variables:
+                USERNAME: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                PASSWORD: $EMAIL_PASSWORD
+                FROM: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                TO: "diego.rodriguez@achieve.com, wmadia@achieve.com, mhuang@achieve.com, carlos.toledo@achieve.com, federico.callero@achieve.com, egber.insignares@achieve.com, jsicat@achieve.com"
+                HOST: "outlook.office365.com"
+                SUBJECT: "Achieve Public | Regression Results ${ALERT_TYPE}"
+                BODY_HTML: "./template.html"
+    StgPublicMobileRegression:
+      - step:
+          name: ACHIEVE_MOBILE_STG_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=dotcom --tag=Mobile --browser=mobile375 --env=stg --testRunId=96463 --closeOldTestRuns=false --downloadReport=true --chunkSize=15
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+            - ada_report.xlsx
+    AchieveStgAuthDesktopRegression:
+      - step:
+          name: ACHIEVE_AUTH_WEB_DESKTOP_STG_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=achieveAuthWebRegression --testRail=true --testRunName="ACX_Auth-Web - Regression" --env=stg --chunkSize=15 --brand=achieve
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+          after-script:
+            - node ./node_modules/@ffn/automation-core/scripts/email_generator.js
+            - ALERT_TYPE="passed"
+            - if [[ $BITBUCKET_EXIT_CODE -ne 0 ]]; then ALERT_TYPE="failed" ; else exit 0; fi
+            - pipe: atlassian/email-notify:0.4.3
+              variables:
+                USERNAME: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                PASSWORD: $EMAIL_PASSWORD
+                FROM: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                TO: "diego.rodriguez@achieve.com, skaranam@achieve.com, cothomas@achieve.com, csimmons@achieve.com, hevans@achieve.com, zrohrer@achieve.com, wmadia@achieve.com, mhuang@achieve.com"
+                HOST: "outlook.office365.com"
+                SUBJECT: "Achieve Auth-Web | Regression Results ${ALERT_TYPE}"
+                BODY_HTML: "./template.html"
+    AchieveStgDashboardDesktopRegression:
+      - step:
+          name: ACHIEVE_DASHBOARD_DESKTOP_STG_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=achieveDashboardRegression --testRail=true --testRunName="ACX_Dashboard - Achieve Brand Regression" --env=stg --chunkSize=15 --brand=achieve
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+          after-script:
+            - node ./node_modules/@ffn/automation-core/scripts/email_generator.js
+            - ALERT_TYPE="passed"
+            - if [[ $BITBUCKET_EXIT_CODE -ne 0 ]]; then ALERT_TYPE="failed" ; else exit 0; fi
+            - pipe: atlassian/email-notify:0.4.3
+              variables:
+                USERNAME: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                PASSWORD: $EMAIL_PASSWORD
+                FROM: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                TO: "diego.rodriguez@achieve.com, skaranam@achieve.com, cothomas@achieve.com, csimmons@achieve.com, hevans@achieve.com, zrohrer@achieve.com, wmadia@achieve.com, mhuang@achieve.com"
+                HOST: "outlook.office365.com"
+                SUBJECT: "ACHIEVE Brand - ACX_Dashboard | Regression Results ${ALERT_TYPE}"
+                BODY_HTML: "./template.html"     
+    FdrStgDashboardDesktopRegression:
+      - step:
+          name: FDR_DASHBOARD_DESKTOP_STG_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=fdrDashboardRegression --testRail=true --testRunName="ACX_Dashboard - FDR Brand Regression" --env=stg --testRunId=252693 --chunkSize=15 --brand=fdr
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+          after-script:
+            - node ./node_modules/@ffn/automation-core/scripts/email_generator.js
+            - ALERT_TYPE="passed"
+            - if [[ $BITBUCKET_EXIT_CODE -ne 0 ]]; then ALERT_TYPE="failed" ; else exit 0; fi
+            - pipe: atlassian/email-notify:0.4.3
+              variables:
+                USERNAME: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                PASSWORD: $EMAIL_PASSWORD
+                FROM: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                TO: "diego.rodriguez@achieve.com"
+                HOST: "outlook.office365.com"
+                SUBJECT: "FDR Brand - ACX_Dashboard | Regression Results ${ALERT_TYPE}"
+                BODY_HTML: "./template.html"                        
+    ACXPublicPostRelease:
+      - step:
+          name: ACHIEVE_PUBLIC_POST_RELEASE
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=acxPostReleaseRegression --closeOldTestRuns=false --downloadReport=true --env=prd --testRunId=131218 --chunkSize=15
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+            - ada_report.xlsx
+
+    #ACX_AUTH - BROWSERSTACK REGRESSIONS
+    BSAuthRegressionAndroidSamsungS23Staging:
+      - step:
+          name: ACX_AUTH_BS_REGRESSION_STG_SAMSUNG_S23
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=authMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3541 --testRunId=120675 --platform samsungS23Ultra
+          artifacts:
+            - _results_/allure-raw/**
+    BSAuthRegressionIphoneSafariStaging:
+      - step:
+          name: ACHIEVE_AUTH_BS_REGRESSION_STG_IPHONE_SAFARI_17
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=authMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3541 --testRunId=121535 --platform iphoneSafari17
+          artifacts:
+            - _results_/allure-raw/**
+      - step:
+          name: ACHIEVE_AUTH_BS_REGRESSION_STG_IPHONE_SAFARI_16
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=authMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3541 --testRunId=127310 --platform iphoneSafari16
+          artifacts:
+            - _results_/allure-raw/**              
+    BSAuthRegressionMacSafariStaging:
+      - step:
+          name: ACHIEVE_AUTH_BS_REGRESSION_STG_MAC_SAFARI_17
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=authMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3541 --testRunId=127313 --platform macSafari17
+          artifacts:
+            - _results_/allure-raw/**
+      - step:
+          name: ACHIEVE_AUTH_BS_REGRESSION_STG_MAC_SAFARI_16
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=authMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3541 --testRunId=127314 --platform macSafari16
+          artifacts:
+            - _results_/allure-raw/**            
+    BSAuthRegressionWindows10EdgeStaging:
+      - step:
+          name: ACHIEVE_AUTH_BS_REGRESSION_STG_WINDOWS10_EDGE
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=authMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3541 --testRunId=127315 --platform w10Edge
+          artifacts:
+            - _results_/allure-raw/**    
+
+    #ACX_DASHBOARD - BROWSERSTACK REGRESSIONS
+    BSDashboardRegressionAndroidSamsungS23Staging:
+      - step:
+          name: ACHIEVE_DASHBOARD_BS_REGRESSION_STG_ANDROID
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=dashboardMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3340 --testRunId=120674 --platform samsungS23Ultra
+          artifacts:
+            - _results_/allure-raw/**
+    BSDashboardRegressionIphoneSafariStaging:
+      - step:
+          name: ACX_DASHBOARD_BS_REGRESSION_STG_IPHONE_SAFARI_17
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=dashboardMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3340 --testRunId=121536 --platform iphoneSafari17
+          artifacts:
+            - _results_/allure-raw/**
+      - step:
+          name: ACX_DASHBOARD_BS_REGRESSION_STG_IPHONE_SAFARI_16
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=dashboardMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3340 --testRunId=127322 --platform iphoneSafari16
+          artifacts:
+            - _results_/allure-raw/**    
+    BSDashboardRegressionMacSafariStaging:
+      - step:
+          name: ACX_DASHBOARD_BS_REGRESSION_STG_MAC_SAFARI_17
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=dashboardMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3340 --testRunId=127321 --platform macSafari17
+          artifacts:
+            - _results_/allure-raw/**
+      - step:
+          name: ACX_DASHBOARD_BS_REGRESSION_STG_MAC_SAFARI_16
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=dashboardMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3340 --testRunId=127320 --platform macSafari16
+          artifacts:
+            - _results_/allure-raw/**                
+    BSDashboardRegressionWindows10EdgeStaging:
+      - step:
+          name: ACX_DASHBOARD_BS_REGRESSION_STG_WINDOWS10_EDGE
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - node ./execute.js config/browserstack.wdio.conf.js --suite=dashboardMobileRegression --closeOldTestRuns=false --env=stg --milestoneId=3340 --testRunId=127319 --platform w10Edge
+          artifacts:
+            - _results_/allure-raw/**
+    
+      
+    #SANITY REGRESSIONS
+    Sanity-Prod-ACX-Public-Site:
+      - step:
+          name: ACHIEVE_PUBLIC_SANITY_PROD
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=publicSanityProd --closeOldTestRuns=false --env=prd --testRunId=75073 --parallel=false
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+          after-script:
+            - node ./node_modules/@ffn/automation-core/scripts/email_generator.js
+            - ALERT_TYPE="passed"
+            - if [[ $BITBUCKET_EXIT_CODE -ne 0 ]]; then ALERT_TYPE="failed" ; else exit 0; fi
+            - pipe: atlassian/email-notify:0.4.3
+              variables:
+                USERNAME: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                PASSWORD: $EMAIL_PASSWORD
+                FROM: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                TO: "diego.rodriguez@achieve.com, mhuang@freedomdebtrelief.com, akhot@achieve.com, wmadia@achieve.com, amalhotra@achieve.com, carlos.toledo@achieve.com, federico.callero@achieve.com, egber.insignares@achieve.com, jsicat@achieve.com"
+                HOST: "outlook.office365.com"
+                SUBJECT: "Achieve Public | Production Sanity Results ${ALERT_TYPE}"
+                BODY_HTML: "./template.html"
+    Sanity-Prod-ACX-Auth-Web-Achieve:
+      - step:
+          name: ACHIEVE_AUTH_WEB_SANITY_PROD
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=authSanityProd --closeOldTestRuns=false --env=prd --testRunId=92608 --parallel=false
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+          after-script:
+            - node ./node_modules/@ffn/automation-core/scripts/email_generator.js
+            - ALERT_TYPE="passed"
+            - if [[ $BITBUCKET_EXIT_CODE -ne 0 ]]; then ALERT_TYPE="failed" ; else exit 0; fi
+            - pipe: atlassian/email-notify:0.4.3
+              variables:
+                USERNAME: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                PASSWORD: $EMAIL_PASSWORD
+                FROM: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                TO: "diego.rodriguez@achieve.com, mhuang@achieve.com, akhot@achieve.com, wmadia@achieve.com, amalhotra@achieve.com, skaranam@achieve.com, cothomas@achieve.com, csimmons@achieve.com, hevans@achieve.com, zrohrer@achieve.com"
+                HOST: "outlook.office365.com"
+                SUBJECT: "Achieve Auth | Production Sanity Results ${ALERT_TYPE}"
+                BODY_HTML: "./template.html"
+    Sanity-Prod-ACX-Dashboard-Achieve:
+      - step:
+          name: ACHIEVE_ACX_DASHBOARD_SANITY_PROD
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=achieveDashboardSanityProd --closeOldTestRuns=false --env=prd --testRunId=97386 --parallel=false --brand=achieve
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+          after-script:
+            - node ./node_modules/@ffn/automation-core/scripts/email_generator.js
+            - ALERT_TYPE="passed"
+            - if [[ $BITBUCKET_EXIT_CODE -ne 0 ]]; then ALERT_TYPE="failed" ; else exit 0; fi
+            - pipe: atlassian/email-notify:0.4.3
+              variables:
+                USERNAME: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                PASSWORD: $EMAIL_PASSWORD
+                FROM: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                TO: "diego.rodriguez@achieve.com, mhuang@achieve.com, akhot@achieve.com, wmadia@achieve.com, amalhotra@achieve.com, skaranam@achieve.com, cothomas@achieve.com, csimmons@achieve.com, hevans@achieve.com, zrohrer@achieve.com"
+                HOST: "outlook.office365.com"
+                SUBJECT: "Achieve Member Dashboard | Production Sanity Results ${ALERT_TYPE}"
+                BODY_HTML: "./template.html"
+    Sanity-Prod-MXP-FDR:
+      - step:
+          name: FDR_MXP_SANITY_PROD
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=fdrMXPDashboardSanityProd --closeOldTestRuns=false --env=prd --testRunId=326290 --parallel=false --brand=fdr
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+          after-script:
+            - node ./node_modules/@ffn/automation-core/scripts/email_generator.js
+            - ALERT_TYPE="passed"
+            - if [[ $BITBUCKET_EXIT_CODE -ne 0 ]]; then ALERT_TYPE="failed" ; else exit 0; fi
+            - pipe: atlassian/email-notify:0.4.3
+              variables:
+                USERNAME: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                PASSWORD: $EMAIL_PASSWORD
+                FROM: "ffntestautomation@freedomfinancialnetwork.onmicrosoft.com"
+                TO: "diego.rodriguez@achieve.com, mhuang@achieve.com, akhot@achieve.com, wmadia@achieve.com, amalhotra@achieve.com, skaranam@achieve.com, cothomas@achieve.com, csimmons@achieve.com, hevans@achieve.com, zrohrer@achieve.com"
+                HOST: "outlook.office365.com"
+                SUBJECT: "Achieve Member Dashboard | Production Sanity Results ${ALERT_TYPE}"
+                BODY_HTML: "./template.html"                
+    
+    #OTHER REGRESSIONS
+    PublicStgAdaRegression:
+      - step:
+          name: ACHIEVE_STG_ADA_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=publicADA --closeOldTestRuns=false --downloadReport=true --env=stg --testRunId=174691
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+            - ada_report.xlsx
+    PublicProdVisualValidation:
+      - step:
+          name: Production Desktop Visual Validation
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - node execute.js config/browserstack.applitools.wdio.conf.js --suite dotcomVisual --browser chrome --projectName achieve-visual-validation --env=prd || true
+          artifacts:
+            - _results_/allure-raw/**
+      - step:
+          name: Production iPhone14Pro Visual Validation
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - node execute.js config/browserstack.applitools.wdio.conf.js --suite dotcomVisual --browser iPhone14Pro --projectName achieve-visual-validation --env=prd || true
+          artifacts:
+            - _results_/allure-raw/**
+      - step:
+          name: Production SamsungS23Ultra Visual Validation
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - node execute.js config/browserstack.applitools.wdio.conf.js --suite dotcomVisual --browser samsungS23Ultra --projectName achieve-visual-validation --env=prd || true
+          artifacts:
+            - _results_/allure-raw/**
+    PublicStgVisualValidation:
+      - parallel:
+          fail-fast: false
+          steps:
+            - step:
+                name: Staging Desktop Visual Validation
+                caches:
+                  - node
+                size: 2x
+                script:
+                  - apt-get update && apt-get -y install procps
+                  - npm install --no-optional
+                  - node execute.js config/browserstack.applitools.wdio.conf.js --suite dotcomVisual --browser chrome --projectName achieve-visual-validation --env=stg
+                artifacts:
+                  - _results_/allure-raw/**
+            - step:
+                name: Staging iPhone14Pro Visual Validation
+                caches:
+                  - node
+                size: 2x
+                script:
+                  - apt-get update && apt-get -y install procps
+                  - npm install --no-optional
+                  - node execute.js config/browserstack.applitools.wdio.conf.js --suite dotcomVisual --browser iPhone14Pro --projectName achieve-visual-validation --env=stg
+                artifacts:
+                  - _results_/allure-raw/**
+            - step:
+                name: Staging SamsungS23Ultra Visual Validation
+                caches:
+                  - node
+                size: 2x
+                script:
+                  - apt-get update && apt-get -y install procps
+                  - npm install --no-optional
+                  - node execute.js config/browserstack.applitools.wdio.conf.js --suite dotcomVisual --browser samsungS23Ultra --projectName achieve-visual-validation --env=stg
+                artifacts:
+                  - _results_/allure-raw/**
+    PublicStgVisualValidation-Desktop:
+      - step:
+          name: Staging Visual Validation for Desktop Chrome
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - node execute.js config/browserstack.applitools.wdio.conf.js --suite dotcomVisual --browser chrome --projectName achieve-visual-validation --env=stg
+          artifacts:
+            - _results_/allure-raw/**          
+    PublicStgVisualValidation-SamsungS23Ultra:
+      - step:
+          name: Staging Visual Validation for Samsung S23 Ultra device
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - node execute.js config/browserstack.applitools.wdio.conf.js --suite dotcomVisual --browser samsungS23Ultra --projectName achieve-visual-validation --env=stg
+          artifacts:
+            - _results_/allure-raw/**
+    PublicStgVisualValidation-iPhone14Pro:
+      - step:
+          name: Staging Visual Validation for iPad device
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - node execute.js config/browserstack.applitools.wdio.conf.js --suite dotcomVisual --browser iPhone14Pro --projectName achieve-visual-validation --env=stg
+          artifacts:
+            - _results_/allure-raw/**
+    AuthStgAdaRegression:
+      - step:
+          name: ACHIEVE_AUTH_WEB_STG_ADA_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --tag=auth_web_ada --closeOldTestRuns=false --downloadReport=true --env=stg --testRunId=164139
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+            - ada_report.xlsx
+    DashboardStgAdaRegression:
+      - step:
+          name: MEMBER_DASHBOARD_STG_ADA_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --tag=dashboard_ada --closeOldTestRuns=false --downloadReport=true --env=stg --testRunId=164133
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+            - ada_report.xlsx
+    MXPAchieveStgAdaRegression:
+      - step:
+          name: MXP_ACHIEVE_STG_ADA_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --tag=mxp_ada --closeOldTestRuns=false --downloadReport=true --env=stg --brand=achieve --testRunId=305402
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+            - ada_report.xlsx
+    MXPFdrStgAdaRegression:
+      - step:
+          name: MXP_FDR_STG_ADA_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --tag=mxp_ada --closeOldTestRuns=false --downloadReport=true --env=stg --brand=fdr --testRunId=305406
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+            - ada_report.xlsx            
+    DashboardStgLighthouseRegression:
+      - step:
+          name: MEMBER_DASHBOARD_STG_LIGHTHOUSE_PERFORMANCE_REGRESSION
+          caches:
+            - node
+          size: 2x
+          script:
+            - npm install --no-optional
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --tag=dashboard_performance --closeOldTestRuns=false --downloadReport=true --env=stg --testRunId=177997
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+    VisualValidation-AuthWeb-Prod-Desktop:
+      - step:
+          name: ACX-Web - Prod Visual Validation for Desktop Chrome
+          caches:
+            - node
+          size: 2x
+          script:
+            - apt-get update && apt-get -y install procps
+            - npm install --no-optional
+            - node execute.js config/browserstack.applitools.wdio.conf.js --suite authWebVisual --browser chrome --projectName acx_auth0-visual-validation --env=prd
+          artifacts:
+            - _results_/allure-raw/**
+
+    PublishPackage:
+      - step:
+          caches:
+            - node
+          script:
+            - npm install
+            - npm config set registry "https://ffn.jfrog.io/ffn/api/npm/npm/"
+            - npm config set _auth "$(echo -n "${ARTIFACTORY_USERNAME}:${ARTIFACTORY_PASSWORD}" | base64 | tr -d \\n)" &&
+            - npm config set email "${ARTIFACTORY_USERNAME}@freedomdebtrelief.com"
+            - npm config fix
+            - npm publish
+
+    AchieveRelease:
+      - variables: 
+        - name: Suite
+          default: releaseDotcom
+          allowed-values:
+          - releaseDotcom          
+          - releaseAchieveAuthWeb
+          - releaseAchieveDashboard
+        - name: CloseTestRun
+          default: "false"
+          allowed-values:
+          - "true"          
+          - "false"
+      - step:
+          name: ACHIEVE_RELEASE_PROCESS_STG
+          size: 2x
+          script:
+            - npm install
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=$Suite --testRail=true --closeTestRun=$CloseTestRun --closeOldTestRuns=true --env=stg --chunkSize=15 --brand=achieve
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports
+    FDRRelease:
+      - variables: 
+        - name: Suite
+          default: releaseFDRDashboard
+          allowed-values:
+          - releaseFDRDashboard
+        - name: CloseTestRun
+          default: "false"
+          allowed-values:
+          - "true"          
+          - "false"          
+      - step:
+          name: FDR_RELEASE_PROCESS_STG
+          size: 2x
+          script:
+            - npm install
+            - GOOGLE_SA=$QA_AUTOMATION_SA . gcloud_login.sh default
+            - ./node_modules/grunt/bin/grunt executeTests --suite=$Suite --testRail=true --closeTestRun=false --closeOldTestRuns=true --env=stg --chunkSize=20 --brand=fdr
+          artifacts:
+            - _results_/allure-raw/**
+            - test-reports

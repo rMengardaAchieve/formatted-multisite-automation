@@ -1,0 +1,7 @@
+<NLS EnforceTagExistence="1">
+   <LOAN LoanNumber="App-95741204" UpdateFlag="1">
+      <ACH ACHCompanyName="FCCF-Series 2" BillingPeriod="MO" BillingType="2" AmountType="0" ABANumber="123123123" AccountNumber="10050006189556" AccountType="0" BillingStartDate="{today()}" BillingStartDateDayValue="22" Amount="394.33" OptionFlags="2">
+      </ACH>
+      <LOANDETAIL2 UserDefined45="22"/>
+   </LOAN>
+</NLS>

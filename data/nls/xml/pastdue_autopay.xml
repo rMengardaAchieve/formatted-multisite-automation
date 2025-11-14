@@ -1,0 +1,18 @@
+<NLS EnforceTagExistence="1">
+   <CIF Entity="INDIVIDUAL" CIFNumber="App-95741204" DateOfBirth="5/19/1956" TaxIDNumber="214-72-9999" Salutation1="" FirstName1="Automation" MiddleName1="" LastName1="User" Suffix1="" EmailAddress1="99999@gmail.com" StreetAddress1="9999 Sheldon West Dr" StreetAddress2="" City="Tampa" State="FL" ZipCode="99996-3662" Country="United States" ShortName="Carol Reid">
+      <CIFDETAIL CIFDetail1="" CIFDetail3="App-95741204-p1" CIFDetail8="690" CIFDetail14="retired" CIFDetail18="" CIFDetail19="52487.70" CIFDetail20="3000.00" CIFDetail21="950.00" CIFDetail22="Rent" />
+      <CIFPHONENUMBER Comment="Day Phone" PhoneDescription="Cell" PhoneNumber="7274109999" />
+      <CIFADDRESSBOOK Entity="INDIVIDUAL" RelationshipCode="DEFAULT" StreetAddress1="8815 Sheldon West Dr" StreetAddress2="" City="Tampa" State="FL" ZipCode="9999-3662" Country="United States" AddressDescription="Physical" />
+   </CIF>
+   <LOAN LoanTemplateName="FREEDOM PLUS" Entity="INDIVIDUAL" CIFNumber="App-95741204" LoanNumber="App-95741204" OriginationDate="08/04/2021" LoanAmount="15700.00" Term="61" TermDue="61" FirstPrincipalPaymentDate="08/12/2021" FirstInterestPaymentDate="08/12/2021" PaymentAmount="394.33" LoanPortfolioName="PLUS PORTFOLIO" ShortName="Carol Reid" RiskRatingCode="4" LoanClass2Code="13 - FCCF-SERIES 2" LoanGroupNo="26" LoanClass1Code="NONE">
+      <LOANDETAIL1 UserDefined1="6906331" UserDefined2="a016f00000bkPdlAAE" UserDefined3="Gwen Kowalski" UserDefined4="REFI CPLUS LOAN" UserDefined6="refi C+ loan CP0351929 15,047.52 / 670.50 mth" UserDefined8="true" UserDefined9="true" UserDefined10="783.43" UserDefined23="17.49" UserDefined24="15700.00" UserDefined25="394.33" UserDefined26="61" UserDefined17="6/21/2021" UserDefined35="Metabank" UserDefined51="" />
+      <LOANINTERESTRATERECORD InterestType="0" InterestRate="17.49" />
+       <ACH ACHCompanyName="FCCF-Series 2" BillingPeriod="MO" BillingType="2" AmountType="0" ABANumber="123123123" AccountNumber="10050006189556" AccountType="0" BillingStartDate="{today()}" BillingStartDateDayValue="22" Amount="394.33" OptionFlags="2">
+      </ACH>
+      <LOANDETAIL2 UserDefined45="22"/>
+   </LOAN>
+   <TRANSACTIONS>
+   <TRANSACTIONCODE TransactionCode="124" EffectiveDate="08/04/2021" DateDue="02/04/2021" LoanNumber="App-95741204" Amount="100" />
+      <ADVANCEPRINCIPAL EffectiveDate="08/04/2021" LoanNumber="App-95741204" Amount="0" Reference="$0 transaction to trigger initial accrual;" />
+   </TRANSACTIONS>
+</NLS>

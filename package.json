@@ -1,0 +1,35 @@
+{
+  "name": "@ffn/acx-automation",
+  "version": "2.0.2",
+  "description": "ACX Automation Project",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://bitbucket.org/billsdotcom_bills/acx-automation.git"
+  },
+  "author": "",
+  "license": "ISC",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "dependencies": {
+    "@ffn/automation-core": "^3.4.84",
+    "@ffn/growth-automation": "^2.0.2",
+    "@ffn/ls-payops-automation": "^2.0.0",
+    "contentful": "^9.2.14",
+    "dayjs": "^1.11.11",
+    "google-gax": "^5.0.4",
+    "protobufjs": "^7.5.4"
+  },
+  "devDependencies": {
+    "eslint": "^7.32.0"
+  },
+  "scripts": {
+    "lint": "./node_modules/.bin/eslint \"**/*.js\"",
+    "prepare": "husky install"
+  }
+}

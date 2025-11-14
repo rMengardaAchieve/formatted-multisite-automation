@@ -1,0 +1,446 @@
+version: 2.1
+
+orbs:
+  ci-test: billsdotcom_bills/ci-test@dev:latest
+  ci-build: billsdotcom_bills/ci-build@0.2.16
+
+parameters:
+  env:
+    description: >
+      Specifies the deployment environment for the pipeline. Choose from "dev" for development,
+      "stg" for staging, or "prd" for production.
+    default: "stg"
+    type: enum
+    enum: [ "", "dev", "stg", "sbx", "prd" ]
+  tags:
+    description: >
+      A configurable list of test tags that enables selective or complete test execution.
+      Leave empty to run the entire test suite, or specify one or more tags separated by commas
+      to execute targeted tests. 
+      E.g.: "dex,lop"
+    default: ''
+    type: string    
+  brand:
+    description: >
+      Specifies the brand to use (achieve, fdr)
+    default: ""
+    type: enum
+    enum: [ "", "achieve", "fdr"]
+  suite:
+    description: >
+      Select Test Suite to Run for the release process
+    default: ''
+    type: enum
+    enum: [ "", "releaseDotcom", "releaseAchieveAuthWeb", "releaseAcxDashboard", "releaseMemberDashboard" ]
+  closeTestRun:
+    description: >
+      Select false if you won't to close the test run. True as default
+    default: 'true'
+    type: enum
+    enum: [ "", "true", "false" ]    
+  cli-args:
+    description: >
+      Additional command-line arguments to customize test execution. 
+      Use this parameter to pass extra options directly to the test runner. 
+      Leave empty for default behavior, or specify arguments as a space-separated string. 
+      E.g.: "--retry 2 --verbose"
+    default: ''
+    type: string
+  test-group:
+    description: >
+      Specify which test group to run. Leave empty to use tag-based execution instead.
+    default: ''
+    type: enum
+    enum: [
+      '',
+      'Deploy-branch',
+      'GenericTagExecution',
+      'StgPublicDesktopRegression',
+      'AchieveStgAuthDesktopRegression',
+      'MemberDashboardRegression',
+      'MXPDashboardRegression',
+      'ACXPublicPostRelease',
+      'Sanity-Prod-ACX-Public-Site',
+      'Sanity-Prod-ACX-Auth-Web-Achieve',
+      'Sanity-Prod-ACX-Dashboard-Achieve',
+      'PublicStgAdaRegression',
+      'AuthStgAdaRegression',
+      'DashboardStgAdaRegression',
+      'MXPAchieveStgAdaRegression',
+      'MXPFdrStgAdaRegression',
+      'ReleaseProcess'
+    ]
+
+
+commands:
+  configure-gcp-env:
+    steps:
+      - run:
+          name: Configure GCP environment
+          command: |
+            # fixed gcloud-login project
+            echo 'export KUBERNETES_PROJECT=ffnproject-66d7e7d94034' >> "$BASH_ENV"
+            echo 'export GCLOUD_SERVICE_KEY=$QA_AUTOMATION_SA' >> "$BASH_ENV"
+            echo 'export GOOGLE_PROJECT_ID="ffnproject-66d7e7d94034"' >> "$BASH_ENV"
+            echo 'export USE_GKE_GCLOUD_AUTH_PLUGIN=True' >> "$BASH_ENV"
+            source "$BASH_ENV"
+            echo "$GCLOUD_SERVICE_KEY" > "${HOME}/gcloud-service-key.json"
+  setup-gcp:
+    steps:
+      - run:
+          name: Setup GCP Authentication
+          command: |
+            gcloud auth activate-service-account --key-file="${HOME}/gcloud-service-key.json"
+            gcloud config set project "ffnproject-66d7e7d94034"            
+  build-app:
+    steps:
+      - restore_cache:
+          keys:
+            - sdet-node-modules-{{ checksum "package.json" }}
+            - sdet-node-modules-
+      - run:
+          name: Fix npm config and Install packages
+          command: |
+            npm config fix && npm install
+      - save_cache:
+          paths:
+            - /home/circleci/project/node_modules
+            - /home/circleci/project/tmp/.cache/puppeteer
+          key: sdet-node-modules-{{ checksum "package.json" }}
+  deploy_to_gcloud:
+    description: "Deploy to Google Cloud Function if the branch is not develop or master"
+    steps:
+      - run:
+          name: Deploy to Google Cloud Function
+          command: |
+            if [[ branch ]] != "develop" && [[ branch != "master" ]]; then
+              ./node_modules/grunt/bin/grunt updateFunction --funcName=acx-testexecutor
+              echo << pipeline.git.branch >> "Branch Successfully Deployed to Google Cloud Function: acx-testexecutor";
+            fi
+
+  regression-slack-notification:
+      description: Send test failure data to Slack
+      parameters:
+        slack_webhook_url:
+          type: string
+          default: "https://hooks.slack.com/triggers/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" #achieve-qa
+          #qa-acx-authweb-dashboard: https://hooks.slack.com/triggers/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
+        mentions:
+          type: string
+          default: "" #e.g: <@SlackUserId1>, <@SlackUserId2>
+      steps:
+        - run:
+            name: Send test failure data to Slack for regressions
+            command: |
+              node ./node_modules/@ffn/automation-core/scripts/slack_notifier.js
+              echo "slackWebhoook param: << parameters.slack_webhook_url >>"
+              echo "mentions param: << parameters.mentions >>"
+                # Setting variables
+                RUN_NAME=$(jq -r '.run_name' slack-notification.json)
+                TOTAL_TESTS=$(jq -r '.total_tests' slack-notification.json)
+                FAILED_TESTS=$(jq -r '.failed_tests' slack-notification.json)
+                PASSED_TESTS=$(jq -r '.passed_tests' slack-notification.json)
+                UNTESTED_TESTS=$(jq -r '.untested_tests' slack-notification.json)
+                BUG_TESTS=$(jq -r '.bug_tests' slack-notification.json)
+                PASSRATE_TESTS=$(jq -r '.passrate_tests' slack-notification.json)
+                FAILRATE_TESTS=$(jq -r '.failrate_tests' slack-notification.json)
+                TESTRAIL_LINK=$(jq -r '.testrail_url' slack-notification.json)
+
+                # Send parameters to Slack
+                curl -X POST "<< parameters.slack_webhook_url >>" \
+                  -H "Content-Type: application/json" \
+                  -d "{
+                    \"run_name\": \"${RUN_NAME}\",
+                    \"total_tests\": \"${TOTAL_TESTS}\",
+                    \"failed_tests\": \"${FAILED_TESTS}\",
+                    \"passed_tests\": \"${PASSED_TESTS}\",
+                    \"untested_tests\": \"${UNTESTED_TESTS}\",
+                    \"bug_tests\": \"${BUG_TESTS}\",
+                    \"passrate_tests\": \"${PASSRATE_TESTS}\",
+                    \"failrate_tests\": \"${FAILRATE_TESTS}\",
+                    \"testrail_url\": \"${TESTRAIL_LINK}\",
+                    \"project\": \"${CIRCLE_PROJECT_REPONAME}\",
+                    \"build_url\": \"${CIRCLE_BUILD_URL}\",
+                    \"mentions\": \"<< parameters.mentions >>\"
+                  }"
+            when: on_fail
+  store-ada-report:
+    description: Store ADA report to CircleCI artifacts
+    steps:
+      - store_artifacts:
+          path: ./ada_report.xlsx
+
+references:
+  base_regression_job: &base_test_job
+    executor-image: "cimg/node"
+    executor-tag: "22.17.0-browsers"
+    branch: << pipeline.git.branch >>
+    context: [ org-global, setup-context, qa-test ]
+    resource-class: billsdotcom_bills/main-<< pipeline.parameters.env >>
+    repo: https://bitbucket.org/billsdotcom_bills/acx-automation.git
+    pre-job-commands:
+      - ci-build/node-setup
+      - build-app
+      - configure-gcp-env
+      - ci-test/gcloud-login
+      - setup-gcp
+
+  deploy-to-gcloud: &function_deploy_gcloud
+    executor-image: "cimg/node"
+    executor-tag: "22.17.0-browsers"
+    branch: << pipeline.git.branch >>
+    context: [ org-global, setup-context, qa-test ]
+    resource-class: billsdotcom_bills/main-dev
+    name: Deploy develop branch to acx-testexecutor cloud function
+    repo: https://bitbucket.org/billsdotcom_bills/acx-automation.git
+    pre-job-commands:
+      - ci-build/node-setup
+      - build-app
+      - configure-gcp-env
+      - ci-test/gcloud-login
+      - setup-gcp
+    test-command: ./node_modules/grunt/bin/grunt updateFunction
+
+workflows:
+  # Deploy branches
+  develop:
+    when:
+      and:
+        - equal: [ "", << pipeline.parameters.brand >> ]
+        - equal: [ "", << pipeline.parameters.tags >> ]
+        - equal: [ "", << pipeline.parameters.test-group >> ]
+        - equal: [ "develop", << pipeline.git.branch >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *function_deploy_gcloud
+
+  master:
+    when:
+      and:
+        - equal: [ "", << pipeline.parameters.brand >> ]      
+        - equal: [ "", << pipeline.parameters.tags >> ]
+        - equal: [ "", << pipeline.parameters.test-group >> ]      
+        - equal: [ "master", << pipeline.git.branch >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *function_deploy_gcloud          
+            
+  Deploy-branch:
+    when:
+      and:
+        - equal: [ "", << pipeline.parameters.tags >> ]
+        - equal: [ "Deploy-branch", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *function_deploy_gcloud
+
+  StgPublicDesktopRegression:
+    when:
+      and:
+        - equal: [ "StgPublicDesktopRegression", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running WWW Desktop Regression on STG
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --suite=dotcom --env=stg --testRunName="ACX-Public-Web (STG) - Regression - Build << pipeline.number >>" --testRail=true --closeTestRun=true --chunkSize=15
+          post-job-commands:
+            - regression-slack-notification
+
+  GenericTagExecution:
+    when:
+      and:
+        - matches:
+            pattern: "^(dev|stg|sbx|prd)$"
+            value: << pipeline.parameters.env >>
+        - not:
+            equal: [ "", << pipeline.parameters.tags >> ]
+        - equal: [ "GenericTagExecution", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running Regression using tags << pipeline.parameters.tags >> on << pipeline.parameters.env >>
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --tag=<< pipeline.parameters.tags >> --env=<< pipeline.parameters.env >> --testRunName="ACX-Public-Web (STG) - Tags execution - Build << pipeline.number >>" --testRail=true --closeTestRun=true --chunkSize=15        
+
+  AchieveStgAuthDesktopRegression:
+    when:
+      and:
+        - equal: [ "AchieveStgAuthDesktopRegression", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running Auth-Web Regression on STG
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --suite=achieveAuthWebRegression --testRail=true --testRunName="ACX_Auth-Web - Regression - Build << pipeline.number >>" --env=stg --chunkSize=15 --brand=achieve
+          post-job-commands:
+            - regression-slack-notification:
+                slack_webhook_url: "https://hooks.slack.com/triggers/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"
+
+  MemberDashboardRegression:
+    when:
+      and:
+        - equal: [ "MemberDashboardRegression", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running Member Dashboard Regression on STG
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --suite=memberDashboardRegression --testRail=true --testRunName="Member Dashboard - Regression (STG) - Build << pipeline.number >>" \
+            --env=stg --chunkSize=15 --brand=achieve
+          post-job-commands:
+            - regression-slack-notification:
+                slack_webhook_url: "https://hooks.slack.com/triggers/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"
+
+  MXPDashboardRegression:
+    when:
+      and:
+        - matches:
+            pattern: "^(achieve|fdr)$"
+            value: << pipeline.parameters.brand >>      
+        - equal: [ "MXPDashboardRegression", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running MXP Regression on STG (<< pipeline.parameters.brand >> brand)
+          test-command: |
+            if [ "<< pipeline.parameters.brand >>" == "achieve" ]; then
+              SUITE="achieveMxpDashboardRegression"
+            elif [ "<< pipeline.parameters.brand >>" == "fdr" ]; then
+              SUITE="fdrDashboardRegression"
+            else
+              echo "Unknown brand"; exit 1
+            fi
+          
+            ./node_modules/grunt/bin/grunt executeTests --suite="$SUITE" --testRail=true --testRunName="MXP (<< pipeline.parameters.brand >>) - Regression (STG) - Build << pipeline.number >>" \
+            --env=stg --chunkSize=15 --brand=<< pipeline.parameters.brand >>  
+          post-job-commands:
+            - regression-slack-notification:
+                slack_webhook_url: "https://hooks.slack.com/triggers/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"
+  
+  ACXPublicPostRelease:
+    when:
+      and:
+        - equal: [ "ACXPublicPostRelease", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running WWW Sanity Post Release
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --suite=acxPostReleaseRegression --closeOldTestRuns=false --downloadReport=true --env=prd --testRunId=131218 --chunkSize=15
+
+  Sanity-Prod-ACX-Public-Site:
+    when:
+      and:
+        - equal: [ "Sanity-Prod-ACX-Public-Site", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running WWW Prod Sanity tests
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --suite=publicSanityProd --closeOldTestRuns=false --env=prd --testRunId=75073 --chunk=5
+          post-job-commands:
+            - regression-slack-notification:
+                slack_webhook_url: 'https://hooks.slack.com/triggers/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'
+                mentions: "Diego Rodriguez <@U038LS777HT>, Ramon Mengarda <@U07GVGB1VS4>, Amruta Khot <@U03UQUFU0RK>"
+
+  Sanity-Prod-ACX-Auth-Web-Achieve:
+    when:
+      and:
+        - equal: [ "Sanity-Prod-ACX-Auth-Web-Achieve", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running Achieve Auth-Web Prod Sanity tests
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --suite=authSanityProd --closeOldTestRuns=false --env=prd --testRunId=92608 --parallel=false
+          post-job-commands:
+            - regression-slack-notification:
+                slack_webhook_url: "https://hooks.slack.com/triggers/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"
+                mentions: "Diego Rodriguez <@U038LS777HT>, Amruta Khot <@U03UQUFU0RK>"
+
+  Sanity-Prod-ACX-Dashboard-Achieve:
+    when:
+      and:
+        - equal: [ "Sanity-Prod-ACX-Dashboard-Achieve", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running Achieve ACX-Dashboard Prod Sanity tests
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --suite=achieveDashboardSanityProd --closeOldTestRuns=false --env=prd --testRunId=97386 --parallel=false --brand=achieve
+          post-job-commands:
+            - regression-slack-notification:
+                slack_webhook_url: "https://hooks.slack.com/triggers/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"
+                mentions: "Diego Rodriguez <@U038LS777HT>, Amruta Khot <@U03UQUFU0RK>"       
+
+  PublicStgAdaRegression:
+    when:
+      and:
+        - equal: [ "PublicStgAdaRegression", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running WWW ADA Tests
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --suite=publicADA --closeOldTestRuns=false --downloadReport=true --env=stg --testRunId=174691
+          post-job-commands:
+            - store-ada-report
+
+  AuthStgAdaRegression:
+    when:
+      and:
+        - equal: [ "AuthStgAdaRegression", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running Achieve Auth-Web ADA Tests
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --tag=auth_web_ada --closeOldTestRuns=false --downloadReport=true --env=stg --testRunId=164139
+          post-job-commands:
+            - store-ada-report            
+
+  DashboardStgAdaRegression:
+    when:
+      and:
+        - equal: [ "DashboardStgAdaRegression", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running Achieve Member Dashboard ADA Tests
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --tag=dashboard_ada --closeOldTestRuns=false --downloadReport=true --env=stg --testRunId=164133
+          post-job-commands:
+            - store-ada-report            
+
+  MXPAchieveStgAdaRegression:
+    when:
+      and:
+        - equal: [ "MXPAchieveStgAdaRegression", << pipeline.parameters.test-group >> ]
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running Achieve MXP ADA Tests
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --tag=mxp_ada --closeOldTestRuns=false --downloadReport=true --env=stg --brand=achieve --testRunId=305402
+          post-job-commands:
+            - store-ada-report   
+
+  ReleaseProcess:
+    when:
+      and:
+        - matches:
+            pattern: "^(dev|stg)$"
+            value: << pipeline.parameters.env >>      
+        - matches:
+            pattern: "^(releaseDotcom|releaseAchieveAuthWeb|releaseAcxDashboard|releaseMemberDashboard)$"
+            value: << pipeline.parameters.suite >>            
+    jobs:
+      - ci-test/regression-test:
+          <<: *base_test_job
+          name: Running << pipeline.parameters.suite >> release process
+          test-command: |
+            ./node_modules/grunt/bin/grunt executeTests --suite=<< pipeline.parameters.suite >> --testRail=true --closeTestRun=<< pipeline.parameters.closeTestRun >> \
+            --closeOldTestRuns=<< pipeline.parameters.closeTestRun >> --env=stg --brand=achieve --chunkSize=15
+          post-job-commands:
+            - regression-slack-notification
